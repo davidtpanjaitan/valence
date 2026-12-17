@@ -7,6 +7,8 @@ import com.example.valence.alarm.runAsync
 import com.example.valence.container
 import com.example.valence.data.Place
 import com.example.valence.data.Reminder
+import com.example.valence.alarm.AlarmService
+import com.example.valence.map.currentLocation
 import com.example.valence.speech.SpeechLanguage
 import com.example.valence.trigger.Transition
 import kotlinx.coroutines.flow.first
@@ -43,16 +45,18 @@ class TestReceiver : BroadcastReceiver() {
                     )
                     "note=$id at=$at"
                 }
-                // Place reminder around lat/lng whose range starts in `minutes` and lasts `length` minutes.
+                // Place reminder around lat/lng, or around the phone with `--ez here true` (never printed), whose range starts in `minutes` and lasts `length` minutes.
                 "create-place" -> {
                     val from = LocalDateTime.now().plusMinutes(intent.getIntExtra("minutes", 1).toLong())
                         .truncatedTo(ChronoUnit.MINUTES)
                     val until = from.plusMinutes(intent.getIntExtra("length", 5).toLong())
+                    val anyTime = intent.getBooleanExtra("anytime", false)
+                    val here = if (intent.getBooleanExtra("here", false)) currentLocation(context) else null
                     val place = notes.savePlace(
                         Place(
                             name = "[test] place",
-                            latitude = intent.getStringExtra("lat")!!.toDouble(),
-                            longitude = intent.getStringExtra("lng")!!.toDouble(),
+                            latitude = here?.latitude ?: intent.getStringExtra("lat")!!.toDouble(),
+                            longitude = here?.longitude ?: intent.getStringExtra("lng")!!.toDouble(),
                         ),
                     )
                     val id = notes.create(intent.getStringExtra("title") ?: "[test]", "")
@@ -61,15 +65,19 @@ class TestReceiver : BroadcastReceiver() {
                             noteId = id,
                             placeId = place.id,
                             transition = if (intent.getBooleanExtra("leave", false)) Transition.LEAVE else Transition.ARRIVE,
-                            date = from.toLocalDate(),
-                            startTime = from.toLocalTime(),
-                            endTime = until.toLocalTime(),
+                            date = from.toLocalDate().takeUnless { anyTime },
+                            startTime = from.toLocalTime().takeUnless { anyTime },
+                            endTime = until.toLocalTime().takeUnless { anyTime },
                         ),
                     )
                     "note=$id place=${place.id} $from..$until"
                 }
                 "delete-places" -> notes.getPlaces().filter { it.name == "[test] place" }
                     .onEach { notes.deletePlace(it.id) }.size.toString()
+                // Moves the test places about 11 km north, which looks the same to the app as the phone leaving them.
+                "move-places" -> notes.getPlaces().filter { it.name == "[test] place" }
+                    .onEach { notes.savePlace(it.copy(latitude = it.latitude + 0.1)) }.size.toString()
+                "stop-ringing" -> context.stopService(Intent(context, AlarmService::class.java)).toString()
                 "state" -> notes.observe(noteId).first()?.reminder?.reminder
                     ?.run { "done=$done lastFiredDay=$lastFiredDay lastInsideDay=$lastInsideDay snoozedUntil=$snoozedUntil" } ?: "none"
                 // Reads 16 kHz mono 16-bit samples from this app's files directory.
