@@ -77,6 +77,7 @@ fun HomeScreen(onOpenNote: (Long) -> Unit, onSpokenNote: (Long) -> Unit, onNewNo
     Scaffold(
         modifier = Modifier.spaceGlow(),
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         floatingActionButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalButton(onNewNote, Modifier.height(56.dp)) {
