@@ -6,6 +6,7 @@ import androidx.room.Room
 import com.example.valence.alarm.AlarmNotifications
 import com.example.valence.data.NoteRepository
 import com.example.valence.data.ValenceDatabase
+import com.example.valence.map.OfflineMaps
 import com.example.valence.speech.Transcriber
 import com.example.valence.trigger.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +36,8 @@ class AppContainer(context: Context) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val database = Room.databaseBuilder(context, ValenceDatabase::class.java, "valence.db").build()
     val scheduler = ReminderScheduler(context, database)
-    val notes = NoteRepository(database, scheduler)
+    val offlineMaps = OfflineMaps(context)
+    val notes = NoteRepository(database, scheduler, offlineMaps)
     val transcriber = Transcriber(context)
 }
 

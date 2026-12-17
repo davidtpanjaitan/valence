@@ -1,12 +1,17 @@
 package com.example.valence.data
 
+import com.example.valence.map.OfflineMaps
 import com.example.valence.speech.ParsedReminder
 import com.example.valence.speech.ReminderParser
 import com.example.valence.trigger.ReminderScheduler
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDateTime
 
-class NoteRepository(database: ValenceDatabase, private val scheduler: ReminderScheduler) {
+class NoteRepository(
+    database: ValenceDatabase,
+    private val scheduler: ReminderScheduler,
+    private val offlineMaps: OfflineMaps,
+) {
     private val notes = database.notes()
     private val reminders = database.reminders()
     private val placeDao = database.places()
@@ -41,11 +46,23 @@ class NoteRepository(database: ValenceDatabase, private val scheduler: ReminderS
         if (reminder != null) scheduler.sync()
     }
 
-    suspend fun addPlace(place: Place): Place = place.copy(id = placeDao.insert(place))
+    /** Adds or changes a place. Reminders that use it follow along, and its map is saved for offline use. */
+    suspend fun savePlace(place: Place): Place {
+        val saved = if (place.id == 0L) place.copy(id = placeDao.insert(place)) else place.also { placeDao.update(it) }
+        scheduler.sync()
+        refreshOfflineMaps()
+        return saved
+    }
+
+    suspend fun refreshOfflineMaps() = offlineMaps.sync(placeDao.getAll())
 
     suspend fun getPlaces(): List<Place> = placeDao.getAll()
 
-    suspend fun deletePlace(placeId: Long) = placeDao.delete(placeId)
+    /** Fails if a reminder still uses the place. */
+    suspend fun deletePlace(placeId: Long) {
+        placeDao.delete(placeId)
+        refreshOfflineMaps()
+    }
 
     /** Deletes a note that has no text left and no reminder. */
     suspend fun deleteIfBare(noteId: Long) {

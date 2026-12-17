@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same rules for Android 11 and older. -->
+<full-backup-content>
+    <exclude domain="file" path="mbgl-offline.db" />
+    <exclude domain="sharedpref" path="geofences.xml" />
+    <exclude domain="sharedpref" path="setup.xml" />
+</full-backup-content>

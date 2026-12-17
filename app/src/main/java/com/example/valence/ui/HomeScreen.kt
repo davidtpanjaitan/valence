@@ -60,7 +60,7 @@ import com.example.valence.ui.theme.OrbitButton
 import com.example.valence.ui.theme.spaceGlow
 
 @Composable
-fun HomeScreen(onOpenNote: (Long) -> Unit, onSpokenNote: (Long) -> Unit, onNewNote: () -> Unit, onSetup: () -> Unit) {
+fun HomeScreen(onOpenNote: (Long) -> Unit, onSpokenNote: (Long) -> Unit, onNewNote: () -> Unit, onPlaces: () -> Unit, onSetup: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var speaking by rememberSaveable { mutableStateOf(false) }
@@ -107,6 +107,7 @@ fun HomeScreen(onOpenNote: (Long) -> Unit, onSpokenNote: (Long) -> Unit, onNewNo
             item(span = StaggeredGridItemSpan.FullLine) {
                 Row(Modifier.padding(start = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                    IconButton(onPlaces) { Icon(Icons.Default.Place, stringResource(R.string.saved_places)) }
                     IconButton(onSetup) { Icon(Icons.Default.Settings, stringResource(R.string.setup)) }
                 }
             }

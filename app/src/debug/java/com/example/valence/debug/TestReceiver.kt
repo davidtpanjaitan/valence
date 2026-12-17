@@ -48,7 +48,7 @@ class TestReceiver : BroadcastReceiver() {
                     val from = LocalDateTime.now().plusMinutes(intent.getIntExtra("minutes", 1).toLong())
                         .truncatedTo(ChronoUnit.MINUTES)
                     val until = from.plusMinutes(intent.getIntExtra("length", 5).toLong())
-                    val place = notes.addPlace(
+                    val place = notes.savePlace(
                         Place(
                             name = "[test] place",
                             latitude = intent.getStringExtra("lat")!!.toDouble(),

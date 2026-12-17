@@ -72,6 +72,9 @@ interface PlaceDao {
     @Insert
     suspend fun insert(place: Place): Long
 
+    @Update
+    suspend fun update(place: Place)
+
     @Query("DELETE FROM Place WHERE id = :id")
     suspend fun delete(id: Long)
 }
