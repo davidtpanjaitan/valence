@@ -29,11 +29,18 @@ class MainActivity : ComponentActivity() {
                     composable("home") {
                         HomeScreen(
                             onOpenNote = { navigation.navigate("note/$it") },
+                            onSpokenNote = { navigation.navigate("note/$it?spoken=true") },
                             onNewNote = { navigation.navigate("note/${EditorViewModel.NEW}") },
                             onSetup = { navigation.navigate("setup") },
                         )
                     }
-                    composable("note/{id}", listOf(navArgument("id") { type = NavType.LongType })) {
+                    composable(
+                        "note/{id}?spoken={spoken}",
+                        listOf(
+                            navArgument("id") { type = NavType.LongType },
+                            navArgument("spoken") { type = NavType.BoolType; defaultValue = false },
+                        ),
+                    ) {
                         EditorScreen(onBack = navigation::popBackStack)
                     }
                     composable("setup") { SetupScreen(onBack = navigation::popBackStack) }

@@ -13,6 +13,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.valence.ValenceApp
 import com.example.valence.data.NoteRepository
 import com.example.valence.data.Reminder
+import com.example.valence.data.ReminderWithPlace
+import com.example.valence.speech.ParsedReminder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -46,8 +48,12 @@ class EditorViewModel(
     var loaded by mutableStateOf(false)
         private set
 
+    /** A reminder heard in speech, waiting for the user to confirm it. */
+    var suggestion by mutableStateOf<ParsedReminder?>(null)
+        private set
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val reminder: StateFlow<Reminder?> = idFlow
+    val reminder: StateFlow<ReminderWithPlace?> = idFlow
         .flatMapLatest { id -> if (id == NEW) flowOf(null) else notes.observe(id).map { it?.reminder } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -58,6 +64,7 @@ class EditorViewModel(
             notes.get(idFlow.value)?.let {
                 title = it.title
                 body = it.body
+                if (saved.get<Boolean>(KEY_SPOKEN) == true) suggestion = notes.findReminder(it.body)
             }
             loaded = true
         }
@@ -71,6 +78,21 @@ class EditorViewModel(
     fun onBodyChange(value: String) {
         body = value
         scheduleSave()
+    }
+
+    /** Adds dictated words to the end of the note. */
+    fun onSpoken(text: String) {
+        viewModelScope.launch {
+            val found = notes.findReminder(text)
+            if (title.isBlank() && body.isBlank() && found != null) title = found.task
+            onBodyChange(if (body.isBlank()) text else "${body.trimEnd()}\n$text")
+            if (reminder.value?.reminder?.isLive != true) suggestion = found
+        }
+    }
+
+    fun clearSuggestion() {
+        suggestion = null
+        saved[KEY_SPOKEN] = false
     }
 
     private fun scheduleSave() {
@@ -125,6 +147,7 @@ class EditorViewModel(
     companion object {
         const val NEW = -1L
         private const val KEY_ID = "id"
+        private const val KEY_SPOKEN = "spoken"
 
         val Factory = viewModelFactory {
             initializer {

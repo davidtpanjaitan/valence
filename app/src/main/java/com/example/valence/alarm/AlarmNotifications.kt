@@ -18,9 +18,11 @@ import com.example.valence.trigger.ReminderScheduler
 
 object AlarmNotifications {
     const val RINGING_ID = 1
+    const val MONITOR_ID = 2
     private const val MISSED_TAG = "missed"
     private const val CHANNEL_ALARM = "alarm"
     private const val CHANNEL_MISSED = "missed"
+    private const val CHANNEL_MONITOR = "monitor"
 
     fun createChannels(context: Context) {
         val alarm = NotificationChannel(
@@ -34,7 +36,11 @@ object AlarmNotifications {
         val missed = NotificationChannel(
             CHANNEL_MISSED, context.getString(R.string.channel_missed), NotificationManager.IMPORTANCE_DEFAULT,
         )
-        context.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(alarm, missed))
+        val monitor = NotificationChannel(
+            CHANNEL_MONITOR, context.getString(R.string.channel_monitor), NotificationManager.IMPORTANCE_LOW,
+        )
+        context.getSystemService(NotificationManager::class.java)
+            .createNotificationChannels(listOf(alarm, missed, monitor))
     }
 
     fun ringing(context: Context, alarm: RingingAlarm): Notification {
@@ -61,6 +67,19 @@ object AlarmNotifications {
             .build()
     }
 
+    /** Shown while GPS is being checked during a place reminder's time range. */
+    fun monitoring(context: Context): Notification = NotificationCompat.Builder(context, CHANNEL_MONITOR)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle(context.getString(R.string.monitor_title))
+        .setContentText(context.getString(R.string.monitor_body))
+        .setContentIntent(openApp(context))
+        .setOngoing(true)
+        .build()
+
+    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+    )
+
     fun showMissed(context: Context, reminderId: Long, title: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -68,14 +87,11 @@ object AlarmNotifications {
         ) {
             return
         }
-        val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-        )
         val notification = NotificationCompat.Builder(context, CHANNEL_MISSED)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title.ifEmpty { context.getString(R.string.untitled_reminder) })
             .setContentText(context.getString(R.string.alarm_missed))
-            .setContentIntent(open)
+            .setContentIntent(openApp(context))
             .setAutoCancel(true)
             .build()
         NotificationManagerCompat.from(context).notify(MISSED_TAG, reminderId.toInt(), notification)

@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ fun EditorScreen(onBack: () -> Unit) {
     val model: EditorViewModel = viewModel(factory = EditorViewModel.Factory)
     val reminder by model.reminder.collectAsStateWithLifecycle()
     var showReminder by rememberSaveable { mutableStateOf(false) }
+    var speaking by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val bodyFocus = remember { FocusRequester() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.flush() }
@@ -64,6 +66,9 @@ fun EditorScreen(onBack: () -> Unit) {
                     IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
                 actions = {
+                    IconButton({ speaking = true }) {
+                        Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.talk))
+                    }
                     IconButton({ confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
                 },
             )
@@ -83,7 +88,7 @@ fun EditorScreen(onBack: () -> Unit) {
                 leadingIcon = {
                     Icon(
                         Icons.Default.Notifications, null,
-                        tint = if (current == null || current.done) MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (current?.reminder?.isLive != true) MaterialTheme.colorScheme.onSurfaceVariant
                         else MaterialTheme.colorScheme.primary,
                     )
                 },
@@ -96,18 +101,34 @@ fun EditorScreen(onBack: () -> Unit) {
         }
     }
 
-    if (showReminder) {
+    if (speaking) {
+        VoiceSheet(
+            onText = {
+                speaking = false
+                model.onSpoken(it)
+            },
+            onDismiss = { speaking = false },
+        )
+    }
+    val suggestion = model.suggestion
+    if (suggestion != null || showReminder) {
+        fun close() {
+            showReminder = false
+            model.clearSuggestion()
+        }
         ReminderSheet(
-            current = reminder,
+            initial = suggestion?.toReminder() ?: reminder?.reminder,
+            suggestedPlace = suggestion?.unknownPlace,
+            canRemove = reminder != null,
             onSave = {
                 model.setReminder(it)
-                showReminder = false
+                close()
             },
             onRemove = {
                 model.removeReminder()
-                showReminder = false
+                close()
             },
-            onDismiss = { showReminder = false },
+            onDismiss = ::close,
         )
     }
     if (confirmDelete) {

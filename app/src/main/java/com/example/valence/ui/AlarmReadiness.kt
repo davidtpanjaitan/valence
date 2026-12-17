@@ -3,9 +3,12 @@ package com.example.valence.ui
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
+import android.location.LocationManager
 import android.media.AudioManager
 import android.os.Build
 import android.os.PowerManager
+import androidx.core.location.LocationManagerCompat
+import com.example.valence.trigger.hasLocationAlways
 
 /** What the phone currently allows. Anything false can stop or weaken an alarm. */
 data class AlarmReadiness(
@@ -14,6 +17,8 @@ data class AlarmReadiness(
     val fullScreen: Boolean,
     val battery: Boolean,
     val volume: Boolean,
+    /** Only matters for reminders with a place. */
+    val location: Boolean,
 ) {
     val canRing: Boolean get() = notifications && exactAlarms && fullScreen && volume
 
@@ -30,6 +35,9 @@ data class AlarmReadiness(
                     .isIgnoringBatteryOptimizations(context.packageName),
                 volume = context.getSystemService(AudioManager::class.java)
                     .getStreamVolume(AudioManager.STREAM_ALARM) > 0,
+                location = context.hasLocationAlways() && LocationManagerCompat.isLocationEnabled(
+                    context.getSystemService(LocationManager::class.java),
+                ),
             )
         }
     }

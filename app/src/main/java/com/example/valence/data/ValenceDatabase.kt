@@ -58,6 +58,24 @@ interface ReminderDao {
     suspend fun delete(id: Long)
 }
 
+@Dao
+interface PlaceDao {
+    @Query("SELECT * FROM Place ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<Place>>
+
+    @Query("SELECT * FROM Place ORDER BY name COLLATE NOCASE")
+    suspend fun getAll(): List<Place>
+
+    @Query("SELECT * FROM Place WHERE id = :id")
+    suspend fun get(id: Long): Place?
+
+    @Insert
+    suspend fun insert(place: Place): Long
+
+    @Query("DELETE FROM Place WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
 class Converters {
     @TypeConverter fun dateToLong(value: LocalDate?): Long? = value?.toEpochDay()
     @TypeConverter fun longToDate(value: Long?): LocalDate? = value?.let(LocalDate::ofEpochDay)
@@ -75,4 +93,5 @@ class Converters {
 abstract class ValenceDatabase : RoomDatabase() {
     abstract fun notes(): NoteDao
     abstract fun reminders(): ReminderDao
+    abstract fun places(): PlaceDao
 }

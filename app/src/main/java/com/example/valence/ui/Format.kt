@@ -3,7 +3,8 @@ package com.example.valence.ui
 import android.content.Context
 import android.text.format.DateFormat
 import com.example.valence.R
-import com.example.valence.data.Reminder
+import com.example.valence.data.ReminderWithPlace
+import com.example.valence.trigger.Transition
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -27,8 +28,15 @@ fun formatDays(context: Context, days: Set<DayOfWeek>): String =
     if (days.size == 7) context.getString(R.string.every_day)
     else days.sorted().joinToString { it.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }
 
-fun Reminder.summary(context: Context): String {
+fun ReminderWithPlace.summary(context: Context): String = with(reminder) {
+    val where = place?.let {
+        context.getString(if (transition == Transition.ARRIVE) R.string.arriving_at else R.string.leaving_from, it.name)
+    }
     val day = if (repeatDays.isNotEmpty()) formatDays(context, repeatDays) else date?.let { formatDate(context, it) }
-    val text = listOfNotNull(day, startTime?.let { formatTime(context, it) }).joinToString(" · ")
-    return if (done && snoozedUntil == null) context.getString(R.string.done_prefix, text) else text
+    val time = startTime?.let { start ->
+        val from = formatTime(context, start)
+        if (place != null && endTime != null) "$from–${formatTime(context, endTime)}" else from
+    }
+    val text = listOfNotNull(where, day, time).joinToString(" · ")
+    if (isLive) text else context.getString(R.string.done_prefix, text)
 }

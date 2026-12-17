@@ -55,6 +55,9 @@ data class Reminder(
     val lastInsideDay: LocalDate? = null,
     val snoozedUntil: Long? = null,
 ) {
+    /** Still waiting to ring, either for the first time or after a snooze. */
+    val isLive: Boolean get() = !done || snoozedUntil != null
+
     val spec: TriggerSpec
         get() = TriggerSpec(
             hasPlace = placeId != null,
@@ -69,7 +72,12 @@ data class Reminder(
         )
 }
 
+data class ReminderWithPlace(
+    @Embedded val reminder: Reminder,
+    @Relation(parentColumn = "placeId", entityColumn = "id") val place: Place?,
+)
+
 data class NoteWithReminder(
     @Embedded val note: Note,
-    @Relation(parentColumn = "id", entityColumn = "noteId") val reminder: Reminder?,
+    @Relation(entity = Reminder::class, parentColumn = "id", entityColumn = "noteId") val reminder: ReminderWithPlace?,
 )

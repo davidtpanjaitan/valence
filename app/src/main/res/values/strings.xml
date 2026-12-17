@@ -2,6 +2,9 @@
     <string name="app_name">Valence</string>
 
     <string name="channel_alarm">Ringing alarms</string>
+    <string name="channel_monitor">Checking location</string>
+    <string name="monitor_title">Watching for your place</string>
+    <string name="monitor_body">Stops when the reminder rings or its time range ends.</string>
     <string name="channel_missed">Missed reminders</string>
     <string name="alarm_ringing">Reminder</string>
     <string name="alarm_missed">This reminder was missed</string>
@@ -20,9 +23,23 @@
 
     <string name="new_note">New note</string>
     <string name="home_empty_title">Nothing here yet</string>
-    <string name="home_empty_body">Write a note, then add a reminder if you want it to ring.</string>
+    <string name="home_empty_body">Write or say a note, then add a reminder if you want it to ring.</string>
     <string name="setup_banner">Alarms may not ring yet. Finish setup.</string>
     <string name="untitled_note">Untitled</string>
+
+    <string name="talk">Talk</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_reading">Writing it down…</string>
+    <string name="voice_example">Try \"Remind me to buy milk tomorrow at 5 pm\" or \"Ingatkan saya beli susu kalau sampai rumah\".</string>
+    <string name="voice_done">Done</string>
+    <string name="voice_retry">Try again</string>
+    <string name="voice_silent">I didn\'t hear any words.</string>
+    <string name="voice_denied">Valence needs the microphone to hear you.</string>
+    <string name="voice_no_microphone">The microphone isn\'t available. Another app may be using it.</string>
+    <string name="voice_unsupported">This phone\'s processor can\'t run offline speech.</string>
+    <string name="language_auto">Auto</string>
+    <string name="language_english">English</string>
+    <string name="language_indonesian">Indonesia</string>
 
     <string name="title_hint">Title</string>
     <string name="body_hint">Write something</string>
@@ -32,6 +49,30 @@
 
     <string name="reminder">Reminder</string>
     <string name="time">Time</string>
+    <string name="place">Place</string>
+    <string name="from">From</string>
+    <string name="until">Until</string>
+    <string name="next_day">%1$s, next day</string>
+    <string name="arrive">Arrive</string>
+    <string name="leave">Leave</string>
+    <string name="arriving_at">Arrive %1$s</string>
+    <string name="leaving_from">Leave %1$s</string>
+    <string name="place_only_hint">Without a time range, this can ring late or be missed when you have no signal.</string>
+    <string name="choose_place">Choose a place</string>
+    <string name="add_named_place">Add \"%1$s\"</string>
+    <string name="add_current_place">Save where I am now</string>
+    <string name="finding_location">Finding you…</string>
+    <string name="location_failed">Couldn\'t find your location. Check that location is on, and try near a window.</string>
+    <string name="location_denied">Valence needs precise location to save this spot.</string>
+    <string name="name_place">Name this place</string>
+    <string name="place_name_hint">Home, office, supermarket</string>
+    <string name="radius">Within %1$d m</string>
+    <string name="delete_place">Delete %1$s</string>
+    <string name="place_in_use">A reminder still uses this place.</string>
+    <string name="always_title">Let Valence check your location in the background</string>
+    <string name="always_body">On the next screen choose \"Allow all the time\". Otherwise this reminder only works while Valence is open. Your location never leaves the phone.</string>
+    <string name="continue_label">Continue</string>
+    <string name="not_now">Not now</string>
     <string name="date">Date</string>
     <string name="repeat">Repeat</string>
     <string name="repeat_weekly">Weekly on chosen days</string>
@@ -53,6 +94,8 @@
     <string name="setup_battery_why">Stops the phone from pausing Valence.</string>
     <string name="setup_volume">Alarm volume</string>
     <string name="setup_volume_why">Your alarm volume is the one used here.</string>
+    <string name="setup_location">Location all the time</string>
+    <string name="setup_location_why">Needed only for reminders with a place. Your location never leaves the phone.</string>
     <string name="setup_xiaomi">Xiaomi settings</string>
     <string name="setup_xiaomi_why">Valence can\'t see these settings. Open each one, then tick it off.</string>
     <string name="setup_autostart">Autostart</string>

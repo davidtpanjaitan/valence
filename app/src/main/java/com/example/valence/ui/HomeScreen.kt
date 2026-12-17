@@ -23,7 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +36,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,34 +53,42 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.valence.R
 import com.example.valence.container
 import com.example.valence.data.NoteWithReminder
-import com.example.valence.data.Reminder
+import com.example.valence.data.ReminderWithPlace
+import kotlinx.coroutines.launch
 import com.example.valence.ui.theme.OrbitBrush
 import com.example.valence.ui.theme.OrbitButton
 import com.example.valence.ui.theme.spaceGlow
 
 @Composable
-fun HomeScreen(onOpenNote: (Long) -> Unit, onNewNote: () -> Unit, onSetup: () -> Unit) {
+fun HomeScreen(onOpenNote: (Long) -> Unit, onSpokenNote: (Long) -> Unit, onNewNote: () -> Unit, onSetup: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var speaking by rememberSaveable { mutableStateOf(false) }
     val notes by remember { context.container.notes.observeAll() }.collectAsStateWithLifecycle(null)
-    var setupNeeded by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(AlarmReadiness.check(context)) }
     LifecycleResumeEffect(Unit) {
-        setupNeeded = !AlarmReadiness.check(context).canRing
+        ready = AlarmReadiness.check(context)
         onPauseOrDispose {}
     }
     val loaded = notes ?: return
-    val showBanner = setupNeeded && loaded.any { it.reminder?.done == false }
+    val live = loaded.mapNotNull { it.reminder?.reminder }.filter { it.isLive }
+    val showBanner = live.isNotEmpty() && (!ready.canRing || (!ready.location && live.any { it.placeId != null }))
 
     Scaffold(
         modifier = Modifier.spaceGlow(),
         containerColor = Color.Transparent,
         floatingActionButton = {
-            OrbitButton(onNewNote, Modifier.height(56.dp)) {
-                Icon(Icons.Default.Add, null, Modifier.padding(start = 20.dp))
-                Text(
-                    stringResource(R.string.new_note),
-                    Modifier.padding(start = 10.dp, end = 24.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalButton(onNewNote, Modifier.height(56.dp)) {
+                    Icon(Icons.Default.Add, null)
+                    Text(
+                        stringResource(R.string.new_note), Modifier.padding(start = 8.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                OrbitButton({ speaking = true }, Modifier.size(72.dp)) {
+                    Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.talk), Modifier.size(30.dp))
+                }
             }
         },
     ) { insets ->
@@ -105,6 +117,16 @@ fun HomeScreen(onOpenNote: (Long) -> Unit, onNewNote: () -> Unit, onSetup: () ->
             }
             items(loaded, key = { it.note.id }) { NoteCard(it, onClick = { onOpenNote(it.note.id) }) }
         }
+    }
+
+    if (speaking) {
+        VoiceSheet(
+            onText = { text ->
+                speaking = false
+                scope.launch { onSpokenNote(context.container.notes.createFromSpeech(text)) }
+            },
+            onDismiss = { speaking = false },
+        )
     }
 }
 
@@ -142,7 +164,7 @@ private fun EmptyNotes() {
 private fun NoteCard(item: NoteWithReminder, onClick: () -> Unit) {
     val title = item.note.title.trim()
     val body = item.note.body.trim()
-    val live = item.reminder?.let { !it.done || it.snoozedUntil != null } == true
+    val live = item.reminder?.reminder?.isLive == true
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -175,15 +197,12 @@ private fun NoteCard(item: NoteWithReminder, onClick: () -> Unit) {
 }
 
 @Composable
-fun ReminderLabel(reminder: Reminder, modifier: Modifier = Modifier) {
-    val color = if (reminder.done && reminder.snoozedUntil == null) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
+fun ReminderLabel(item: ReminderWithPlace, modifier: Modifier = Modifier) {
+    val color = with(MaterialTheme.colorScheme) { if (item.reminder.isLive) primary else onSurfaceVariant }
+    val icon = if (item.place == null) Icons.Default.Notifications else Icons.Default.Place
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box { Icon(Icons.Default.Notifications, null, Modifier.size(16.dp), tint = color) }
+        Box { Icon(icon, null, Modifier.size(16.dp), tint = color) }
         Spacer(Modifier.width(6.dp))
-        Text(reminder.summary(LocalContext.current), style = MaterialTheme.typography.labelLarge, color = color)
+        Text(item.summary(LocalContext.current), style = MaterialTheme.typography.labelLarge, color = color)
     }
 }

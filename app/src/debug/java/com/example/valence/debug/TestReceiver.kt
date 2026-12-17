@@ -5,8 +5,13 @@ import android.content.Context
 import android.content.Intent
 import com.example.valence.alarm.runAsync
 import com.example.valence.container
+import com.example.valence.data.Place
 import com.example.valence.data.Reminder
+import com.example.valence.speech.SpeechLanguage
+import com.example.valence.trigger.Transition
 import kotlinx.coroutines.flow.first
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
@@ -38,8 +43,44 @@ class TestReceiver : BroadcastReceiver() {
                     )
                     "note=$id at=$at"
                 }
-                "state" -> notes.observe(noteId).first()?.reminder
-                    ?.run { "done=$done lastFiredDay=$lastFiredDay snoozedUntil=$snoozedUntil" } ?: "none"
+                // Place reminder around lat/lng whose range starts in `minutes` and lasts `length` minutes.
+                "create-place" -> {
+                    val from = LocalDateTime.now().plusMinutes(intent.getIntExtra("minutes", 1).toLong())
+                        .truncatedTo(ChronoUnit.MINUTES)
+                    val until = from.plusMinutes(intent.getIntExtra("length", 5).toLong())
+                    val place = notes.addPlace(
+                        Place(
+                            name = "[test] place",
+                            latitude = intent.getStringExtra("lat")!!.toDouble(),
+                            longitude = intent.getStringExtra("lng")!!.toDouble(),
+                        ),
+                    )
+                    val id = notes.create(intent.getStringExtra("title") ?: "[test]", "")
+                    notes.setReminder(
+                        Reminder(
+                            noteId = id,
+                            placeId = place.id,
+                            transition = if (intent.getBooleanExtra("leave", false)) Transition.LEAVE else Transition.ARRIVE,
+                            date = from.toLocalDate(),
+                            startTime = from.toLocalTime(),
+                            endTime = until.toLocalTime(),
+                        ),
+                    )
+                    "note=$id place=${place.id} $from..$until"
+                }
+                "delete-places" -> notes.getPlaces().filter { it.name == "[test] place" }
+                    .onEach { notes.deletePlace(it.id) }.size.toString()
+                "state" -> notes.observe(noteId).first()?.reminder?.reminder
+                    ?.run { "done=$done lastFiredDay=$lastFiredDay lastInsideDay=$lastInsideDay snoozedUntil=$snoozedUntil" } ?: "none"
+                // Reads 16 kHz mono 16-bit samples from this app's files directory.
+                "transcribe" -> {
+                    val bytes = context.filesDir.resolve(intent.getStringExtra("file")!!).readBytes()
+                    val shorts = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                    val samples = FloatArray(shorts.remaining()) { shorts.get(it) / 32768f }
+                    val language = SpeechLanguage.valueOf(intent.getStringExtra("language") ?: "AUTO")
+                    val text = context.container.transcriber.transcribe(samples, language)
+                    "$text => ${text?.let { notes.findReminder(it) }}"
+                }
                 "delete" -> "deleted".also { notes.delete(noteId) }
                 else -> "unknown action"
             }

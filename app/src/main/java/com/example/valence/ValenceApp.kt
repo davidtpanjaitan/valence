@@ -6,6 +6,7 @@ import androidx.room.Room
 import com.example.valence.alarm.AlarmNotifications
 import com.example.valence.data.NoteRepository
 import com.example.valence.data.ValenceDatabase
+import com.example.valence.speech.Transcriber
 import com.example.valence.trigger.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,11 @@ class ValenceApp : Application() {
         AlarmNotifications.createChannels(this)
         container.appScope.launch { container.scheduler.sync() }
     }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) container.appScope.launch { container.transcriber.release() }
+    }
 }
 
 class AppContainer(context: Context) {
@@ -30,6 +36,7 @@ class AppContainer(context: Context) {
     private val database = Room.databaseBuilder(context, ValenceDatabase::class.java, "valence.db").build()
     val scheduler = ReminderScheduler(context, database)
     val notes = NoteRepository(database, scheduler)
+    val transcriber = Transcriber(context)
 }
 
 val Context.container: AppContainer get() = (applicationContext as ValenceApp).container

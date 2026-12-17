@@ -17,6 +17,7 @@ class AlarmReceiver : BroadcastReceiver() {
             val alarm = when (intent.action) {
                 ACTION_RING -> container.scheduler.onTimeAlarm(reminderId)
                 ACTION_SNOOZE_RING -> container.scheduler.onSnoozeAlarm(reminderId)
+                ACTION_WINDOW -> null.also { container.scheduler.sync() }
                 ACTION_TEST -> RingingAlarm(ReminderScheduler.TEST_ID, 0, context.getString(R.string.test_alarm_title))
                 else -> null
             }
@@ -27,6 +28,9 @@ class AlarmReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_RING = "com.example.valence.RING"
         const val ACTION_SNOOZE_RING = "com.example.valence.SNOOZE_RING"
+
+        /** A place reminder's time range starts or ends. */
+        const val ACTION_WINDOW = "com.example.valence.WINDOW"
         const val ACTION_TEST = "com.example.valence.TEST"
     }
 }
@@ -35,7 +39,7 @@ class AlarmReceiver : BroadcastReceiver() {
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in HANDLED) return
-        runAsync(context) { context.container.scheduler.sync() }
+        runAsync(context) { context.container.scheduler.sync(forceGeofences = true) }
     }
 
     private companion object {

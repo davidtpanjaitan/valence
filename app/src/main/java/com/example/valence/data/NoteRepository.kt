@@ -1,11 +1,17 @@
 package com.example.valence.data
 
+import com.example.valence.speech.ParsedReminder
+import com.example.valence.speech.ReminderParser
 import com.example.valence.trigger.ReminderScheduler
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDateTime
 
 class NoteRepository(database: ValenceDatabase, private val scheduler: ReminderScheduler) {
     private val notes = database.notes()
     private val reminders = database.reminders()
+    private val placeDao = database.places()
+
+    val places: Flow<List<Place>> = placeDao.observeAll()
 
     fun observeAll(): Flow<List<NoteWithReminder>> = notes.observeAll()
 
@@ -18,13 +24,28 @@ class NoteRepository(database: ValenceDatabase, private val scheduler: ReminderS
         return notes.insert(Note(title = title, body = body, createdAt = now, updatedAt = now))
     }
 
+    /** What a spoken text asks to be reminded of, if anything. */
+    suspend fun findReminder(text: String): ParsedReminder? =
+        ReminderParser.parse(text, LocalDateTime.now(), placeDao.getAll().associate { it.name to it.id })
+
+    /** Stores a spoken note. The words are always kept in full, in case something was misheard. */
+    suspend fun createFromSpeech(text: String): Long = create(title = findReminder(text)?.task.orEmpty(), body = text)
+
     suspend fun updateText(id: Long, title: String, body: String) =
         notes.updateText(id, title, body, System.currentTimeMillis())
 
     suspend fun delete(noteId: Long) {
-        reminders.getForNote(noteId)?.let(scheduler::cancel)
+        val reminder = reminders.getForNote(noteId)
+        reminder?.let(scheduler::cancel)
         notes.delete(noteId)
+        if (reminder != null) scheduler.sync()
     }
+
+    suspend fun addPlace(place: Place): Place = place.copy(id = placeDao.insert(place))
+
+    suspend fun getPlaces(): List<Place> = placeDao.getAll()
+
+    suspend fun deletePlace(placeId: Long) = placeDao.delete(placeId)
 
     /** Deletes a note that has no text left and no reminder. */
     suspend fun deleteIfBare(noteId: Long) {
@@ -49,5 +70,6 @@ class NoteRepository(database: ValenceDatabase, private val scheduler: ReminderS
         val existing = reminders.getForNote(noteId) ?: return
         scheduler.cancel(existing)
         reminders.delete(existing.id)
+        scheduler.sync()
     }
 }

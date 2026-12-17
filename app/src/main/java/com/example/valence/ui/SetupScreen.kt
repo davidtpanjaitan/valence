@@ -48,6 +48,8 @@ import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.valence.R
 import com.example.valence.container
+import com.example.valence.trigger.hasLocationAlways
+import com.example.valence.trigger.hasPreciseLocation
 import java.time.Duration
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,6 +69,10 @@ fun SetupScreen(onBack: () -> Unit) {
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         ready = AlarmReadiness.check(context)
         if (!granted) context.open(notificationSettings, appSettings)
+    }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        ready = AlarmReadiness.check(context)
+        if (granted.values.none { it }) context.open(appSettings)
     }
 
     Scaffold(
@@ -107,6 +113,15 @@ fun SetupScreen(onBack: () -> Unit) {
             }
             CheckedRow(R.string.setup_volume, R.string.setup_volume_why, ready.volume) {
                 context.open(Intent(Settings.ACTION_SOUND_SETTINGS), appSettings)
+            }
+            CheckedRow(R.string.setup_location, R.string.setup_location_why, ready.location) {
+                if (context.hasLocationAlways()) {
+                    context.open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), appSettings)
+                } else if (context.hasPreciseLocation() && Build.VERSION.SDK_INT >= 29) {
+                    askLocation.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+                } else {
+                    askLocation.launch(PRECISE_LOCATION)
+                }
             }
             if (isXiaomi) XiaomiSteps(appSettings)
             Button(
