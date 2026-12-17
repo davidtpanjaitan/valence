@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.valence.R
+import com.example.valence.speech.SpeechLanguage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,6 +95,18 @@ fun EditorScreen(onBack: () -> Unit) {
                 },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+            model.redoable?.let { heard ->
+                val english = heard.language == SpeechLanguage.ENGLISH
+                TextButton(model::redoInOtherLanguage, Modifier.padding(horizontal = 8.dp), enabled = !model.redoing) {
+                    Text(
+                        stringResource(
+                            if (model.redoing) R.string.voice_reading
+                            else if (english) R.string.redo_in_indonesian
+                            else R.string.redo_in_english,
+                        ),
+                    )
+                }
+            }
             PlainField(
                 model.body, model::onBodyChange, stringResource(R.string.body_hint),
                 MaterialTheme.typography.bodyLarge, Modifier.focusRequester(bodyFocus),

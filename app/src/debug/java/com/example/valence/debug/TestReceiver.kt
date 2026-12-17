@@ -87,7 +87,7 @@ class TestReceiver : BroadcastReceiver() {
                     val samples = FloatArray(shorts.remaining()) { shorts.get(it) / 32768f }
                     val language = SpeechLanguage.valueOf(intent.getStringExtra("language") ?: "AUTO")
                     val text = context.container.transcriber.transcribe(samples, language)
-                    "$text => ${text?.let { notes.findReminder(it) }}"
+                    "${text?.language}: ${text?.text} => ${text?.let { notes.findReminder(it.text) }}"
                 }
                 "delete" -> "deleted".also { notes.delete(noteId) }
                 else -> "unknown action"

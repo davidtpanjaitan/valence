@@ -4,10 +4,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,11 +24,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -69,6 +74,7 @@ import com.example.valence.map.FoundAddress
 import com.example.valence.map.MapSource
 import com.example.valence.map.currentLocation
 import com.example.valence.map.findAddress
+import com.example.valence.speech.PlaceNames
 import com.example.valence.trigger.hasPreciseLocation
 import com.example.valence.ui.theme.OrbitButton
 import kotlinx.coroutines.launch
@@ -103,6 +109,8 @@ private fun PlaceMap(initial: Place?, suggestedName: String, onSaved: (Place) ->
     var pixelsPerMeter by remember { mutableFloatStateOf(0f) }
     var name by rememberSaveable { mutableStateOf(initial?.name ?: suggestedName) }
     var radius by rememberSaveable { mutableFloatStateOf((initial?.radiusMeters ?: 150).toFloat()) }
+    var heardAs by rememberSaveable { mutableStateOf(initial?.heardAs.orEmpty()) }
+    var teaching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<FoundAddress>>(emptyList()) }
     var message by remember { mutableStateOf<Int?>(null) }
@@ -211,7 +219,33 @@ private fun PlaceMap(initial: Place?, suggestedName: String, onSaved: (Place) ->
                 placeholder = { Text(stringResource(R.string.place_name_hint)) },
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 singleLine = true,
+                trailingIcon = {
+                    IconButton({ teaching = true }) {
+                        Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.teach_name))
+                    }
+                },
+                supportingText = if (heardAs.isEmpty()) {
+                    { Text(stringResource(R.string.teach_name_hint)) }
+                } else null,
             )
+            if (heardAs.isNotEmpty()) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.heard_as), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    heardAs.forEach { version ->
+                        InputChip(
+                            selected = false,
+                            onClick = { heardAs = heardAs - version },
+                            label = { Text(version) },
+                            trailingIcon = {
+                                Icon(Icons.Default.Close, stringResource(R.string.forget_version, version), Modifier.size(18.dp))
+                            },
+                        )
+                    }
+                }
+            }
             Text(
                 stringResource(R.string.radius, radius.roundToInt()), Modifier.padding(top = 8.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -223,13 +257,12 @@ private fun PlaceMap(initial: Place?, suggestedName: String, onSaved: (Place) ->
                     val center = target?.cameraPosition?.target
                     if (center != null && name.isNotBlank() && !saving) {
                         saving = true
-                        scope.launch {
-                            onSaved(
-                                context.container.notes.savePlace(
-                                    Place(initial?.id ?: 0, name.trim(), center.latitude, center.longitude, radius.roundToInt()),
-                                ),
-                            )
-                        }
+                        // A name that came from speech and was then corrected is one more way it is heard.
+                        val versions = PlaceNames.learn(name, heardAs + suggestedName)
+                        val place = Place(
+                            initial?.id ?: 0, name.trim(), center.latitude, center.longitude, radius.roundToInt(), versions,
+                        )
+                        scope.launch { onSaved(context.container.notes.savePlace(place)) }
                     }
                 },
                 Modifier.fillMaxWidth().height(56.dp),
@@ -240,6 +273,16 @@ private fun PlaceMap(initial: Place?, suggestedName: String, onSaved: (Place) ->
                 )
             }
         }
+    }
+    if (teaching) {
+        PlaceNameDialog(
+            onHeard = { transcripts ->
+                teaching = false
+                if (name.isBlank()) name = PlaceNames.suggest(transcripts)
+                heardAs = PlaceNames.learn(name, heardAs + transcripts)
+            },
+            onDismiss = { teaching = false },
+        )
     }
 }
 

@@ -2,6 +2,7 @@ package com.example.valence.data
 
 import com.example.valence.map.OfflineMaps
 import com.example.valence.speech.ParsedReminder
+import com.example.valence.speech.PlaceNames
 import com.example.valence.speech.ReminderParser
 import com.example.valence.trigger.ReminderScheduler
 import kotlinx.coroutines.flow.Flow
@@ -31,7 +32,14 @@ class NoteRepository(
 
     /** What a spoken text asks to be reminded of, if anything. */
     suspend fun findReminder(text: String): ParsedReminder? =
-        ReminderParser.parse(text, LocalDateTime.now(), placeDao.getAll().associate { it.name to it.id })
+        ReminderParser.parse(text, LocalDateTime.now(), spokenNames(placeDao.getAll()))
+
+    /** Every way to say a saved place. A real name always beats a misheard version of another one. */
+    private fun spokenNames(places: List<Place>): Map<String, Long> {
+        val names = places.associate { it.name to it.id }
+        val taken = names.keys.map(PlaceNames::normalize)
+        return places.flatMap { place -> (place.heardAs - taken.toSet()).map { it to place.id } }.toMap() + names
+    }
 
     /** Stores a spoken note. The words are always kept in full, in case something was misheard. */
     suspend fun createFromSpeech(text: String): Long = create(title = findReminder(text)?.task.orEmpty(), body = text)

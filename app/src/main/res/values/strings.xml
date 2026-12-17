@@ -37,6 +37,16 @@
     <string name="voice_denied">Valence needs the microphone to hear you.</string>
     <string name="voice_no_microphone">The microphone isn\'t available. Another app may be using it.</string>
     <string name="voice_unsupported">This phone\'s processor can\'t run offline speech.</string>
+    <string name="redo_in_english">Heard as Indonesian. Redo in English</string>
+    <string name="redo_in_indonesian">Heard as English. Redo in Indonesian</string>
+    <string name="teach_name">Say the name</string>
+    <string name="teach_name_hint">Tap the mic and say it 3 times, so spoken reminders find this place.</string>
+    <string name="teach_title">Say the place\'s name 3 times</string>
+    <string name="teach_intro">Say it the way you normally would, and pause after each time. Valence remembers how it hears the name.</string>
+    <string name="teach_listening">Listening… %1$d of 3</string>
+    <string name="teach_again">I didn\'t catch that. Say it again, %1$d of 3</string>
+    <string name="heard_as">Also heard as</string>
+    <string name="forget_version">Forget %1$s</string>
     <string name="language_auto">Auto</string>
     <string name="language_english">English</string>
     <string name="language_indonesian">Indonesia</string>

@@ -51,6 +51,7 @@ import com.example.valence.ValenceApp
 import com.example.valence.speech.Recorder
 import com.example.valence.speech.SpeechLanguage
 import com.example.valence.speech.Transcriber
+import com.example.valence.speech.Transcript
 import com.example.valence.ui.theme.Orbit
 import com.example.valence.ui.theme.OrbitButton
 import kotlinx.coroutines.Job
@@ -60,7 +61,7 @@ sealed interface VoiceState {
     data object Idle : VoiceState
     data object Listening : VoiceState
     data object Reading : VoiceState
-    data class Heard(val text: String) : VoiceState
+    data class Heard(val transcript: Transcript) : VoiceState
     data class Failed(val message: Int) : VoiceState
 }
 
@@ -100,8 +101,8 @@ class VoiceViewModel(private val context: Context, private val transcriber: Tran
                 Recorder.isSilent(samples) -> VoiceState.Failed(R.string.voice_silent)
                 else -> {
                     state = VoiceState.Reading
-                    val text = transcriber.transcribe(samples, language)
-                    if (text.isNullOrBlank()) VoiceState.Failed(R.string.voice_silent) else VoiceState.Heard(text)
+                    val heard = transcriber.transcribe(samples, language)
+                    if (heard == null || heard.text.isEmpty()) VoiceState.Failed(R.string.voice_silent) else VoiceState.Heard(heard)
                 }
             }
         }
@@ -135,7 +136,7 @@ class VoiceViewModel(private val context: Context, private val transcriber: Tran
 /** Listens straight away, then hands over the text. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VoiceSheet(onText: (String) -> Unit, onDismiss: () -> Unit) {
+fun VoiceSheet(onText: (Transcript) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val model: VoiceViewModel = viewModel(factory = VoiceViewModel.Factory)
     val deliver by rememberUpdatedState(onText)
@@ -153,7 +154,7 @@ fun VoiceSheet(onText: (String) -> Unit, onDismiss: () -> Unit) {
     LaunchedEffect(state) {
         if (state is VoiceState.Heard) {
             model.reset()
-            deliver(state.text)
+            deliver(state.transcript)
         }
     }
     // Android silences the microphone in the background, so keep what was said up to now.

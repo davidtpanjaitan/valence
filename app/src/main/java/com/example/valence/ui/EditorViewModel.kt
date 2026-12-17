@@ -15,6 +15,8 @@ import com.example.valence.data.NoteRepository
 import com.example.valence.data.Reminder
 import com.example.valence.data.ReminderWithPlace
 import com.example.valence.speech.ParsedReminder
+import com.example.valence.speech.Transcriber
+import com.example.valence.speech.Transcript
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -34,6 +36,7 @@ class EditorViewModel(
     private val saved: SavedStateHandle,
     private val notes: NoteRepository,
     private val appScope: CoroutineScope,
+    private val transcriber: Transcriber,
 ) : ViewModel() {
     private val idFlow: StateFlow<Long> = saved.getStateFlow(KEY_ID, NEW)
     private val saveLock = Mutex()
@@ -52,6 +55,14 @@ class EditorViewModel(
     var suggestion by mutableStateOf<ParsedReminder?>(null)
         private set
 
+    /** The last thing dictated here, kept while the note is open so it can be read in the other language. */
+    private var heard by mutableStateOf<Transcript?>(null)
+    var redoing by mutableStateOf(false)
+        private set
+
+    /** Null once the dictated words have been edited, because redoing would undo those edits. */
+    val redoable: Transcript? get() = heard?.takeIf { it.text in body }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val reminder: StateFlow<ReminderWithPlace?> = idFlow
         .flatMapLatest { id -> if (id == NEW) flowOf(null) else notes.observe(id).map { it?.reminder } }
@@ -64,7 +75,11 @@ class EditorViewModel(
             notes.get(idFlow.value)?.let {
                 title = it.title
                 body = it.body
-                if (saved.get<Boolean>(KEY_SPOKEN) == true) suggestion = notes.findReminder(it.body)
+                if (saved.get<Boolean>(KEY_SPOKEN) == true) {
+                    suggestion = notes.findReminder(it.body)
+                    heard = transcriber.latest
+                }
+                transcriber.latest = null
             }
             loaded = true
         }
@@ -81,12 +96,33 @@ class EditorViewModel(
     }
 
     /** Adds dictated words to the end of the note. */
-    fun onSpoken(text: String) {
+    fun onSpoken(transcript: Transcript) {
+        val text = transcript.text
+        heard = transcript
         viewModelScope.launch {
             val found = notes.findReminder(text)
             if (title.isBlank() && body.isBlank() && found != null) title = found.task
             onBodyChange(if (body.isBlank()) text else "${body.trimEnd()}\n$text")
             if (reminder.value?.reminder?.isLive != true) suggestion = found
+        }
+    }
+
+    /** Reads the last recording again in the other language and replaces what it said before. */
+    fun redoInOtherLanguage() {
+        val old = redoable ?: return
+        if (redoing) return
+        redoing = true
+        viewModelScope.launch {
+            val new = transcriber.transcribe(old.samples, old.otherLanguage)
+            val at = body.lastIndexOf(old.text)
+            if (new != null && new.text.isNotEmpty() && at >= 0) {
+                val found = notes.findReminder(new.text)
+                if (title == notes.findReminder(old.text)?.task.orEmpty()) title = found?.task.orEmpty()
+                onBodyChange(body.replaceRange(at, at + old.text.length, new.text))
+                heard = new
+                if (reminder.value?.reminder?.isLive != true) suggestion = found
+            }
+            redoing = false
         }
     }
 
@@ -152,7 +188,7 @@ class EditorViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as ValenceApp).container
-                EditorViewModel(createSavedStateHandle(), container.notes, container.appScope)
+                EditorViewModel(createSavedStateHandle(), container.notes, container.appScope, container.transcriber)
             }
         }
     }

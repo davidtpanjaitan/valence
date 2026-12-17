@@ -1,5 +1,6 @@
 package com.example.valence.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -32,6 +33,8 @@ data class Place(
     val latitude: Double,
     val longitude: Double,
     val radiusMeters: Int = 150,
+    /** Other ways the speech model writes this name, learned from the user saying it. */
+    @ColumnInfo(defaultValue = "") val heardAs: List<String> = emptyList(),
 )
 
 @Entity(

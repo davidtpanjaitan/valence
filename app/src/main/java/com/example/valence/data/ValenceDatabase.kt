@@ -1,5 +1,6 @@
 package com.example.valence.data
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
@@ -85,13 +86,20 @@ class Converters {
     @TypeConverter fun timeToInt(value: LocalTime?): Int? = value?.let { it.hour * 60 + it.minute }
     @TypeConverter fun intToTime(value: Int?): LocalTime? = value?.let { LocalTime.of(it / 60, it % 60) }
 
+    @TypeConverter fun linesToText(value: List<String>): String = value.joinToString("\n")
+    @TypeConverter fun textToLines(value: String): List<String> = value.lines().filter(String::isNotBlank)
+
     /** Bit 0 is Monday. */
     @TypeConverter fun daysToMask(value: Set<DayOfWeek>): Long = value.fold(0L) { mask, day -> mask or (1L shl day.ordinal) }
     @TypeConverter fun maskToDays(value: Long): Set<DayOfWeek> =
         DayOfWeek.entries.filterTo(mutableSetOf()) { value and (1L shl it.ordinal) != 0L }
 }
 
-@Database(entities = [Note::class, Place::class, Reminder::class], version = 1)
+@Database(
+    entities = [Note::class, Place::class, Reminder::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)], // Adds Place.heardAs.
+)
 @TypeConverters(Converters::class)
 abstract class ValenceDatabase : RoomDatabase() {
     abstract fun notes(): NoteDao

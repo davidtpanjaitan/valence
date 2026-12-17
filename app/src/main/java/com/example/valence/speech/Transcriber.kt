@@ -15,6 +15,12 @@ import kotlin.coroutines.resume
 
 enum class SpeechLanguage(val code: String) { AUTO("auto"), ENGLISH("en"), INDONESIAN("id") }
 
+/** What was heard. The recording stays in memory only, so it can be read again in the other language. */
+class Transcript(val text: String, val language: SpeechLanguage, val samples: FloatArray) {
+    val otherLanguage: SpeechLanguage
+        get() = if (language == SpeechLanguage.ENGLISH) SpeechLanguage.INDONESIAN else SpeechLanguage.ENGLISH
+}
+
 /** Calls into the bundled whisper.cpp library. Only touch this after checking [Transcriber.isSupported]. */
 internal object WhisperLib {
     init {
@@ -32,6 +38,10 @@ class Transcriber(private val context: Context) {
     private val lock = Mutex()
     private var handle = 0L
 
+    /** Speech that was just turned into a note, for the screen that opens next. */
+    @Volatile
+    var latest: Transcript? = null
+
     /** The library needs processor instructions that phones have had since about 2018. */
     val isSupported: Boolean by lazy {
         "arm64-v8a" in Build.SUPPORTED_ABIS && runCatching {
@@ -46,7 +56,7 @@ class Transcriber(private val context: Context) {
     }
 
     /** Returns null if the speech could not be read. Cancelling the coroutine stops the work. */
-    suspend fun transcribe(samples: FloatArray, language: SpeechLanguage): String? = lock.withLock {
+    suspend fun transcribe(samples: FloatArray, language: SpeechLanguage): Transcript? = lock.withLock {
         val ready = withContext(Dispatchers.Default) { ensureOpen() }
         if (!ready) return null
         // Whisper hears very short clips poorly unless they are padded with silence.
@@ -55,7 +65,9 @@ class Transcriber(private val context: Context) {
         val bytes = runCancellable { WhisperLib.transcribe(handle, padded, language.code, THREADS) }
         val seconds = samples.size / Recorder.SAMPLE_RATE.toFloat()
         Log.i(TAG, "Read %.1f s of speech in %.1f s".format(seconds, (System.nanoTime() - startedAt) / 1e9))
-        bytes?.toString(Charsets.UTF_8)?.let(::clean)
+        val result = bytes?.toString(Charsets.UTF_8) ?: return null
+        val used = SpeechLanguage.entries.first { it.code == result.take(2) }
+        Transcript(clean(result.drop(2)), used, samples)
     }
 
     /** Frees about 200 MB. The model loads again when needed. */

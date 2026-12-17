@@ -40,7 +40,8 @@ int window_for(size_t samples) {
 }
 
 // Chooses between English and Indonesian only. Indonesian is often mistaken for its close relatives,
-// so those count towards it.
+// so those count towards it. English in an Indonesian accent also scores high as Indonesian, and Whisper
+// then translates it badly. Real Indonesian almost always wins by far more than this, so ask for a big lead.
 const char *detect(whisper_context *context, const std::vector<float> &audio, int threads) {
     // A run with nothing to read returns at once, but sets the window that detection uses.
     whisper_full_params window = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
@@ -59,7 +60,8 @@ const char *detect(whisper_context *context, const std::vector<float> &audio, in
         const int id = whisper_lang_id(code);
         if (id >= 0) indonesian += odds[id];
     }
-    return indonesian > odds[whisper_lang_id("en")] ? "id" : "en";
+    constexpr float kLead = 55;
+    return indonesian > kLead * odds[whisper_lang_id("en")] ? "id" : "en";
 }
 
 }  // namespace
@@ -74,7 +76,7 @@ Java_com_example_valence_speech_WhisperLib_open(JNIEnv *env, jobject, jobject as
     return context == nullptr ? 0 : reinterpret_cast<jlong>(new Speech{context});
 }
 
-// Returns UTF-8 bytes, because JNI strings cannot hold every character Whisper may produce.
+// Returns the two-letter language followed by the text, as UTF-8 bytes, because JNI strings cannot hold every character Whisper may produce.
 // Returns null on failure or when cancelled.
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_example_valence_speech_WhisperLib_transcribe(
@@ -102,7 +104,7 @@ Java_com_example_valence_speech_WhisperLib_transcribe(
 
     if (whisper_full(speech->context, params, audio.data(), static_cast<int>(audio.size())) != 0) return nullptr;
 
-    std::string text;
+    std::string text = params.language;
     for (int i = 0; i < whisper_full_n_segments(speech->context); ++i) {
         text += whisper_full_get_segment_text(speech->context, i);
     }

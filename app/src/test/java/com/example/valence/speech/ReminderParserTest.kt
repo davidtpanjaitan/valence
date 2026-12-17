@@ -54,6 +54,7 @@ class ReminderParserTest {
     @Test fun `text as whisper writes it`() {
         check("Remind me to buy milk tomorrow at 5pm.", "Buy milk", today.plusDays(1), "17:00")
         check("Call the dentist at 6:30pm.", "Call the dentist", today, "18:30")
+        check("Remint me to pay the electricity bill on Friday morning.", "Pay the electricity bill", today.plusDays(1), "09:00")
         check("Remind me to swim between 5 and 8pm when I leave work", "Swim", today, "17:00", "20:00", place = 2, transition = Transition.LEAVE)
         check("ingatkan saya beli susu besok jam 5 sore.", "Beli susu", today.plusDays(1), "17:00")
         check("ingatkan saya rapat dengan tim hari senin jam 10 pagi.", "Rapat dengan tim", today.plusDays(4), "10:00")

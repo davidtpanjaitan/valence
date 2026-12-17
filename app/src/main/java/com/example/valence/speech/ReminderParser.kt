@@ -90,7 +90,7 @@ object ReminderParser {
         "\\b(?:(?:in\\s+the\\s+|this\\s+)?(morning|afternoon|evening|night)|(pagi|siang|sore|petang|malam))(?:\\s+(?:hari|ini))?\\b",
     )
     private val INTENT = Regex(
-        "\\b(?:remind me|reminder|alarm|don'?t (?:let me )?forget|ingatkan|ingetin|pengingat|jangan lupa)\\b",
+        "\\b(?:remin[dt] me|reminder|alarm|don'?t (?:let me )?forget|ingatkan|ingetin|pengingat|jangan lupa)\\b",
     )
 
     private const val WHEN_EN = "\\b(?:when(?:ever)?|once|as soon as|if|after|next time)\\s+(?:i'?m|i am|i|we)\\s+(?:am\\s+)?"
@@ -105,12 +105,12 @@ object ReminderParser {
         "$WHEN_ID(?:keluar|pergi|berangkat|cabut|pulang)\\s+dari\\s+",
         "$WHEN_ID(?:meninggalkan|ninggalin|keluar)\\s+",
     )
-    private const val ANY_PLACE = "([\\p{L}\\d'-]+(?:\\s+[\\p{L}\\d'-]+){0,2}?)" +
+    private const val ANY_PLACE = "([\\p{L}\\d'-]+(?:\\s+[\\p{L}\\d'-]+){0,4}?)" +
         "(?=\\s*(?:[,.!?\\u0000]|$)|\\s+(?:to|and|remind|untuk|buat|ingatkan|ingetin|tolong|jangan)\\b)"
 
     private val LEADING = Regex(
         "^(?:[\\s,.!?;:-]+|(?:please|hey|ok(?:ay)?|so|and|can you|could you|tolong|mohon|dan|nanti|" +
-            "remind me(?:\\s+(?:to|that|about))?|(?:set|create|add|make)\\s+(?:me\\s+)?(?:a|an)\\s+(?:reminder|alarm)(?:\\s+(?:to|for|that))?|" +
+            "remin[dt] me(?:\\s+(?:to|that|about))?|(?:set|create|add|make)\\s+(?:me\\s+)?(?:a|an)\\s+(?:reminder|alarm)(?:\\s+(?:to|for|that))?|" +
             "reminder(?:\\s+(?:to|for))?|don'?t (?:let me )?forget(?:\\s+(?:to|about))?|i (?:need|have|want) to|" +
             "(?:ingatkan|ingetin)(?:\\s+(?:saya|aku|gue|gua))?(?:\\s+(?:untuk|buat))?|jangan lupa(?:\\s+(?:untuk|buat))?|" +
             "(?:buat|pasang|setel)(?:kan)?\\s+(?:pengingat|alarm)(?:\\s+(?:untuk|buat))?|pengingat(?:\\s+(?:untuk|buat))?|" +
@@ -118,7 +118,7 @@ object ReminderParser {
     )
     private val TRAILING = Regex("(?:[\\s,.!?;:-]+|\\b(?:at|on|by|in|the|and|jam|pukul|pada|hari|di|dan|nanti))$")
 
-    /** Returns null when the text does not sound like a reminder. [places] maps saved names to ids. */
+    /** Returns null when the text does not sound like a reminder. [places] maps saved names, and how they were heard, to ids. */
     fun parse(text: String, now: LocalDateTime, places: Map<String, Long> = emptyMap()): ParsedReminder? {
         val scan = Scan(text)
         val intent = INTENT.containsMatchIn(scan.rest)
@@ -407,7 +407,13 @@ object ReminderParser {
             // "Remind me at the office to…" only counts for places that are saved.
             if (names.isEmpty()) return null
             val named = names.joinToString("|", "(", ")(?![\\p{L}\\d])") { Regex.escape(it.first) }
-            return take(Regex("\\b(?:at|di)\\s+(?:(?:the|my)\\s+)?$named"))?.let { found(it.groupValues[1], names, Transition.ARRIVE) }
+            take(Regex("\\b(?:at|di)\\s+(?:(?:the|my)\\s+)?$named"))?.let { return found(it.groupValues[1], names, Transition.ARRIVE) }
+            for (match in Regex("\\b(?:at|di)\\s+(?:(?:the|my)\\s+)?$ANY_PLACE").findAll(rest)) {
+                val id = PlaceNames.closest(match.groupValues[1], names) ?: continue
+                blank(match.range)
+                return FoundPlace(id, null, Transition.ARRIVE)
+            }
+            return null
         }
 
         private fun aliases(name: String): Set<String> =
@@ -415,6 +421,7 @@ object ReminderParser {
 
         private fun found(name: String, saved: List<Pair<String, Long>>, transition: Transition): FoundPlace {
             val id = saved.firstOrNull { it.first == name }?.second
+                ?: if (name in HOMES || name in OFFICES) null else PlaceNames.closest(name, saved)
             return FoundPlace(id, name.replaceFirstChar(Char::uppercase).takeIf { id == null }, transition)
         }
 

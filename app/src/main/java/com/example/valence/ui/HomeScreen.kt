@@ -123,9 +123,10 @@ fun HomeScreen(onOpenNote: (Long) -> Unit, onSpokenNote: (Long) -> Unit, onNewNo
 
     if (speaking) {
         VoiceSheet(
-            onText = { text ->
+            onText = { heard ->
                 speaking = false
-                scope.launch { onSpokenNote(context.container.notes.createFromSpeech(text)) }
+                context.container.transcriber.latest = heard
+                scope.launch { onSpokenNote(context.container.notes.createFromSpeech(heard.text)) }
             },
             onDismiss = { speaking = false },
         )
